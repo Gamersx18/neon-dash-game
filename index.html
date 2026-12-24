@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#090d1d">
+<meta name="description" content="Neon Dash — a fast, colourful 2D endless runner.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Neon Dash — Endless Runner</title>
+<style>
+:root{color-scheme:dark;--bg:#090d1d;--panel:#111a31;--cyan:#55e7ff;--pink:#ff5cba;--gold:#ffd76a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#f5f7ff;touch-action:none}
+body{display:flex;align-items:center;justify-content:center}
+#app{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.78vw);max-width:100vw;max-height:100vh;background:linear-gradient(#0b1230,#10172d 60%,#121a31);overflow:hidden;isolation:isolate}
+canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(12px + env(safe-area-inset-top)) 14px 0;pointer-events:none}
+.pill{background:#0b1228c9;border:1px solid #ffffff20;border-radius:14px;padding:8px 11px;backdrop-filter:blur(8px);font-weight:800;font-size:13px;letter-spacing:.3px;box-shadow:0 6px 22px #0003}
+.stats{display:flex;gap:7px}.stats .pill{min-width:74px;text-align:center}
+#pauseBtn{pointer-events:auto;border:1px solid #ffffff30;background:#0b1228d9;color:white;border-radius:12px;width:40px;height:40px;font-size:17px}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(#080d1dcc,#080d1de8);text-align:center}
+.card{width:100%;max-width:340px;padding:25px 21px;border:1px solid #7deaff44;border-radius:24px;background:linear-gradient(145deg,#172444f2,#10172df2);box-shadow:0 20px 70px #0008,0 0 35px #35dfff16}
+.logo{font-size:clamp(34px,9vw,49px);font-weight:1000;line-height:.95;letter-spacing:-2px;text-transform:uppercase;text-shadow:0 0 22px #35dfff77}
+.logo span{color:var(--cyan)}.sub{color:#b9c7e8;font-size:13px;line-height:1.5;margin:12px 0 20px}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.primary{width:100%;border:0;border-radius:15px;padding:15px 18px;background:linear-gradient(100deg,#42dfff,#8c9cff);color:#071126;font-weight:950;font-size:16px;box-shadow:0 8px 25px #3bdfff40}
+.secondary{margin-top:10px;width:100%;padding:12px;border-radius:13px;border:1px solid #ffffff2c;background:#ffffff0c;color:#e9f2ff;font-weight:750}
+.hint{font-size:11px;color:#8fa2c9;margin-top:15px}
+.hidden{display:none!important}
+#toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-10px);opacity:0;transition:.2s;background:#0b1228e8;border:1px solid #55e7ff66;border-radius:30px;padding:9px 15px;font-weight:800;font-size:13px;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#touchHint{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#c6d3eeaa;font-size:11px;letter-spacing:.5px;pointer-events:none}
+#soundBtn{position:absolute;right:14px;top:calc(62px + env(safe-area-inset-top));border:1px solid #ffffff26;background:#0b1228b8;color:#fff;border-radius:12px;width:36px;height:36px}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Neon Dash game"></canvas>
+  <div class="hud">
+    <div class="stats">
+      <div class="pill">SCORE <span id="score">0</span></div>
+      <div class="pill">COINS <span id="coins">0</span></div>
+      <div class="pill">BEST <span id="best">0</span></div>
+    </div>
+    <button id="pauseBtn" aria-label="Pause" class="hidden">Ⅱ</button>
+  </div>
+  <button id="soundBtn" aria-label="Toggle sound">♫</button>
+  <div id="toast"></div>
+  <div id="touchHint" class="hidden">TAP TO JUMP · DOUBLE TAP FOR A HIGH JUMP</div>
+
+  <section id="startScreen" class="overlay">
+    <div class="card">
+      <div class="logo">NEON<br><span>DASH</span></div>
+      <p class="sub">Run through the neon city.<br>Jump over barriers. Grab the glowing coins.</p>
+      <button id="startBtn" class="primary">▶ PLAY NOW</button>
+      <button id="howBtn" class="secondary">HOW TO PLAY</button>
+      <div class="hint">A tiny arcade adventure · Made for touch screens</div>
+    </div>
+  </section>
+
+  <section id="howScreen" class="overlay hidden">
+    <div class="card">
+      <div class="logo" style="font-size:32px">HOW TO <span>PLAY</span></div>
+      <p class="sub">• Tap anywhere to jump.<br>• Tap again in the air for a double jump.<br>• Collect coins and avoid the barriers.<br>• The longer you run, the faster it gets.</p>
+      <button id="howBack" class="primary">GOT IT</button>
+    </div>
+  </section>
+
+  <section id="pauseScreen" class="overlay hidden">
+    <div class="card">
+      <div class="logo" style="font-size:38px">PAUSED</div>
+      <p class="sub">Take a breather. Your run is waiting.</p>
+      <button id="resumeBtn" class="primary">▶ RESUME</button>
+      <button id="restartBtn" class="secondary">↻ RESTART RUN</button>
+    </div>
+  </section>
+
+  <section id="overScreen" class="overlay hidden">
+    <div class="card">
+      <div class="logo" style="font-size:38px">RUN <span>OVER</span></div>
+      <p class="sub">Nice run! Keep practising and beat your best.</p>
+      <div style="display:flex;justify-content:space-around;margin:0 0 18px">
+        <div><div style="font-size:11px;color:#9fb0d3">SCORE</div><b id="finalScore" style="font-size:27px">0</b></div>
+        <div><div style="font-size:11px;color:#9fb0d3">BEST</div><b id="finalBest" style="font-size:27px;color:#55e7ff">0</b></div>
+        <div><div style="font-size:11px;color:#9fb0d3">COINS</div><b id="finalCoins" style="font-size:27px;color:#ffd76a">0</b></div>
+      </div>
+      <button id="againBtn" class="primary">↻ PLAY AGAIN</button>
+      <button id="homeBtn" class="secondary">MAIN MENU</button>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const app=$('app');
+let W=360,H=640,dpr=1,ground=510;
+function resize(){
+  const r=app.getBoundingClientRect(); dpr=Math.min(2,window.devicePixelRatio||1);
+  W=r.width;H=r.height;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);ground=H*.79;
+}
+window.addEventListener('resize',resize);resize();
+
+let state='menu',last=0,score=0,coins=0,best=Number(localStorage.getItem('neondash_best')||0);
+$('best').textContent=best;
+let speed=260,spawn=0,coinSpawn=0,world=0,particles=[],obstacles=[],coinItems=[];
+let soundOn=true,audioCtx=null;
+const player={x:W*.22,y:ground-48,w:36,h:48,vy:0,jumps:0,run:0};
+function audio(freq=440,duration=.07,type='sine'){
+  if(!soundOn)return;
+  try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.07,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch(e){}
+}
+function showToast(t){const el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),850)}
+function reset(){
+ score=0;coins=0;speed=260;spawn=.8;coinSpawn=1.4;world=0;particles=[];obstacles=[];coinItems=[];
+ player.x=W*.22;player.y=ground-player.h;player.vy=0;player.jumps=0;player.run=0;
+ updateHUD();
+}
+function updateHUD(){$('score').textContent=Math.floor(score);$('coins').textContent=coins;$('best').textContent=best}
+function start(){reset();state='playing';hideScreens();$('pauseBtn').classList.remove('hidden');$('touchHint').classList.remove('hidden');audio(600,.1);last=performance.now()}
+function hideScreens(){['startScreen','howScreen','pauseScreen','overScreen'].forEach(id=>$(id).classList.add('hidden'))}
+function jump(){
+ if(state!=='playing')return;
+ if(player.jumps<2){player.vy=player.jumps===0?-650:-570;player.jumps++;audio(player.jumps===1?520:760,.08,'triangle');}
+}
+function pause(){if(state!=='playing')return;state='paused';$('pauseScreen').classList.remove('hidden');$('pauseBtn').classList.add('hidden');$('touchHint').classList.add('hidden')}
+function resume(){if(state!=='paused')return;$('pauseScreen').classList.add('hidden');state='playing';$('pauseBtn').classList.remove('hidden');$('touchHint').classList.remove('hidden');last=performance.now()}
+function endRun(){
+ state='over';$('pauseBtn').classList.add('hidden');$('touchHint').classList.add('hidden');
+ const s=Math.floor(score);if(s>best){best=s;localStorage.setItem('neondash_best',best)}
+ $('finalScore').textContent=s;$('finalBest').textContent=best;$('finalCoins').textContent=coins;$('best').textContent=best;
+ $('overScreen').classList.remove('hidden');audio(140,.35,'sawtooth');
+}
+function rectHit(a,b){return a.x+5<b.x+b.w-5&&a.x+a.w-5>b.x+5&&a.y+5<b.y+b.h-3&&a.y+a.h-4>b.y+3}
+function burst(x,y,color,n=9){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*180,vy:(Math.random()-.8)*180,life:.5,max:.5,color,size:2+Math.random()*3})}
+function addObstacle(){
+ const tall=Math.random()<.3,h=tall?70:38,w=tall?31:42;
+ obstacles.push({x:W+30,y:ground-h,w,h,kind:tall?'tower':'block'});
+}
+function addCoins(){
+ const count=3+Math.floor(Math.random()*3),baseY=ground-105-Math.random()*75;
+ for(let i=0;i<count;i++)coinItems.push({x:W+25+i*29,y:baseY+(i%2)*-7,r:8,got:false,spin:Math.random()*6});
+}
+function update(dt){
+ if(state!=='playing')return;
+ score+=dt*10;speed=Math.min(510,260+score*1.15);world+=speed*dt;
+ player.run+=dt*12;player.vy+=1650*dt;player.y+=player.vy*dt;
+ if(player.y+player.h>=ground){player.y=ground-player.h;player.vy=0;player.jumps=0}
+ spawn-=dt;if(spawn<=0){addObstacle();spawn=Math.max(.72,1.45-Math.random()*.35-score/1400)}
+ coinSpawn-=dt;if(coinSpawn<=0){addCoins();coinSpawn=2.0+Math.random()*1.5}
+ for(const o of obstacles)o.x-=speed*dt;
+ for(const c of coinItems)c.x-=speed*dt,c.spin+=dt*7;
+ obstacles=obstacles.filter(o=>o.x+o.w>-20);coinItems=coinItems.filter(c=>c.x>-20&&!c.got);
+ for(const o of obstacles){if(rectHit(player,o)){burst(player.x+18,player.y+20,'#ff5cba',18);endRun();return}}
+ for(const c of coinItems){const dx=(player.x+player.w/2)-c.x,dy=(player.y+player.h/2)-c.y;if(!c.got&&Math.hypot(dx,dy)<27){c.got=true;coins++;burst(c.x,c.y,'#ffd76a',6);audio(900,.045,'sine')}}
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;p.vy+=260*dt}
+ particles=particles.filter(p=>p.life>0);updateHUD();
+}
+function rounded(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ // distant night sky
+ const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#0b1230');grad.addColorStop(.68,'#172044');grad.addColorStop(1,'#10182d');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ // stars
+ for(let i=0;i<38;i++){let x=(i*83-world*.06%(W+40)+W+40)%(W+40),y=(i*47)%Math.max(1,ground-100);ctx.fillStyle=`rgba(173,220,255,${.18+(i%4)*.1})`;ctx.fillRect(x,y,2,2)}
+ // skyline
+ for(let i=0;i<12;i++){let bw=35+(i*17%30),x=((i*67-world*.16)%(W+80)+W+80)%(W+80)-40,bh=70+(i*41%125);ctx.fillStyle=i%2?'#18284a':'#1b2850';ctx.fillRect(x,ground-bh,bw,bh);ctx.fillStyle='#3a6b9a55';for(let yy=ground-bh+12;yy<ground-12;yy+=17)for(let xx=x+8;xx<x+bw-5;xx+=13)ctx.fillRect(xx,yy,4,6)}
+ // ground
+ ctx.fillStyle='#111a32';ctx.fillRect(0,ground,W,H-ground);ctx.fillStyle='#55e7ff';ctx.fillRect(0,ground,W,3);
+ ctx.fillStyle='#26395e';for(let x=-(world%42);x<W;x+=42)ctx.fillRect(x,ground+23,23,3);
+ // obstacles
+ for(const o of obstacles){ctx.save();ctx.shadowBlur=15;ctx.shadowColor='#ff5cba';ctx.fillStyle=o.kind==='tower'?'#9b3c83':'#d94b94';rounded(o.x,o.y,o.w,o.h,7);ctx.shadowBlur=0;ctx.fillStyle='#ffb2e0';ctx.fillRect(o.x+6,o.y+7,4,Math.max(8,o.h-14));ctx.fillStyle='#622d71';ctx.fillRect(o.x+o.w-8,o.y+7,3,o.h-14);ctx.restore()}
+ // coins
+ for(const c of coinItems){ctx.save();ctx.translate(c.x,c.y);ctx.scale(Math.max(.22,Math.abs(Math.cos(c.spin))),1);ctx.shadowBlur=15;ctx.shadowColor='#ffd76a';ctx.fillStyle='#ffd76a';ctx.beginPath();ctx.arc(0,0,c.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#fff2b0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#9d6715';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',0,1);ctx.restore()}
+ // player shadow and runner
+ ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(player.x+18,ground+3,23,5,0,0,Math.PI*2);ctx.fill();
+ ctx.save();ctx.translate(player.x+18,player.y+24);const bob=player.y+player.h>=ground-.5?Math.sin(player.run)*2:0;ctx.translate(0,bob);
+ ctx.shadowBlur=18;ctx.shadowColor='#55e7ff';ctx.fillStyle='#55e7ff';rounded(-15,-21,30,37,10);ctx.shadowBlur=0;
+ ctx.fillStyle='#eafcff';rounded(-9,-14,18,9,4);ctx.fillStyle='#12254a';ctx.fillRect(-5,-12,4,4);ctx.fillRect(3,-12,4,4);
+ ctx.strokeStyle='#9df5ff';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-7,14);ctx.lineTo(-12+Math.sin(player.run)*5,23);ctx.moveTo(7,14);ctx.lineTo(12-Math.sin(player.run)*5,23);ctx.stroke();
+ ctx.strokeStyle='#ff9bd4';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-13,-5);ctx.lineTo(-20+Math.sin(player.run)*3,5);ctx.moveTo(13,-5);ctx.lineTo(20-Math.sin(player.run)*3,5);ctx.stroke();ctx.restore();
+ // particles
+ for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1;
+ if(state==='menu'){ctx.fillStyle='#dceaff';ctx.font='700 12px system-ui';ctx.textAlign='center';ctx.fillText('YOUR NEON ADVENTURE STARTS HERE',W/2,ground+55)}
+}
+function frame(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt);draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+// Touch and keyboard input
+let lastTap=0;
+app.addEventListener('pointerdown',e=>{
+ if(e.target.closest('button')||e.target.closest('.card'))return;
+ if(state==='playing'){const now=Date.now();jump();lastTap=now}
+});
+window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(state==='playing')jump();else if(state==='menu')start()}if(e.code==='Escape')state==='playing'?pause():state==='paused'?resume():null});
+$('startBtn').onclick=start;$('howBtn').onclick=()=>{$('startScreen').classList.add('hidden');$('howScreen').classList.remove('hidden')};
+$('howBack').onclick=()=>{$('howScreen').classList.add('hidden');$('startScreen').classList.remove('hidden')};
+$('pauseBtn').onclick=pause;$('resumeBtn').onclick=resume;$('restartBtn').onclick=start;$('againBtn').onclick=start;
+$('homeBtn').onclick=()=>{state='menu';hideScreens();$('startScreen').classList.remove('hidden');$('pauseBtn').classList.add('hidden');$('touchHint').classList.add('hidden')};
+$('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent=soundOn?'♫':'♪';showToast(soundOn?'SOUND ON':'SOUND OFF');if(soundOn)audio(660,.06)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+})();
+</script>
+</body>
+</html>
